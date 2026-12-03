@@ -54,6 +54,10 @@ header span{color:var(--mute);font-size:14px}
 #go.on{background:transparent;color:var(--ink);border:1px solid var(--line)}
 #ref{background:transparent;border:1px solid var(--line)}
 #ref:disabled{opacity:.4;cursor:default}
+.lvl{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--mute)}
+.lvl .bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.lvl .bar i{display:block;height:100%;width:0;background:var(--mute);border-radius:4px;transition:width .08s}
+.lvl .bar i.hot{background:var(--ok)}
 .err{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--off) 12%,transparent);font-size:15px}
 </style>
 <header><h1>Afinador de violão</h1><span>padrão · Lá = 440 Hz</span></header>
@@ -65,6 +69,7 @@ header span{color:var(--mute);font-size:14px}
 <div class="meter" id="meter"><div class="zone"></div><i id="needle"></i></div>
 <div class="crow"><span>← abaixo</span><span class="cents" id="cents"></span><span>acima →</span></div>
 <div class="acts"><button id="go" type="button">Ligar microfone</button><button id="ref" type="button" disabled>Ouvir a nota</button></div>
+<div class="lvl" id="lvl" hidden><span>Som no microfone</span><div class="bar"><i id="lvlBar"></i></div></div>
 <p class="err" id="err" hidden></p>
 </section>
 <style>
@@ -115,7 +120,7 @@ const x = new Float32Array(N);
 let e = 0;
 for (let i = 0; i < N; i++) { const v = buf[i] - mean; x[i] = v; e += v * v; }
 const rms = Math.sqrt(e / N);
-if (rms < 0.003) return null;
+if (rms < 0.0004) return null;
 const dW = (s, t, w) => { let q = 0; for (let j = 0; j < w; j++) { const v = s[j] - s[j + t]; q += v * v; } return q; };
 const H = N >> 1, xd = new Float32Array(H), sd = sr / 2, Wc = 1024;
 for (let i = 0; i < H; i++) xd[i] = 0.5 * (x[2 * i] + x[2 * i + 1]);
@@ -126,13 +131,13 @@ const cm = new Float64Array(tMax + 2), dd = new Float64Array(tMax + 2);
 cm[0] = 1;
 let run = 0;
 for (let t = 1; t <= tMax + 1; t++) { const d = dW(xd, t, Wc); dd[t] = d; run += d; cm[t] = run > 0 ? d * t / run : 1; }
-let lim = 0.15;
+let lim = 0.2;
 let first = -1;
 for (let t = tMin; t <= tMax; t++) if (cm[t] < lim) { first = t; break; }
 if (first < 0) {
 let b = tMin;
 for (let t = tMin + 1; t <= tMax; t++) if (cm[t] < cm[b]) b = t;
-if (cm[b] > 0.25) return null;
+if (cm[b] > 0.35) return null;
 lim = cm[b] + 0.03;
 for (let t = tMin; t <= tMax; t++) if (cm[t] < lim) { first = t; break; }
 }
@@ -252,6 +257,12 @@ if (now - lastRun < 45) return;
 lastRun = now;
 an.getFloatTimeDomainData(buf);
 const lo = lock ? lock.f / 1.45 : 70, hi = lock ? lock.f * 1.45 : 400;
+let e = 0;
+for (let i = buf.length - 4096; i < buf.length; i++) e += buf[i] * buf[i];
+const db = 10 * Math.log10(e / 4096 + 1e-12);
+const lv = Math.max(0, Math.min(100, (db + 75) / 60 * 100));
+$('lvlBar').style.width = lv + '%';
+$('lvlBar').classList.toggle('hot', lv > 45);
 const r = detectPitch(buf, ctx.sampleRate, lo, hi);
 let took = false;
 if (r) {
@@ -259,14 +270,14 @@ const m = hist.length ? median(hist) : 0;
 if (m && Math.abs(1200 * Math.log2(r.freq / m)) <= 30) {
 odd = 0; took = true;
 hist.push(r.freq); if (hist.length > 7) hist.shift();
-} else if (r.clarity >= 0.85 && (!m || ++odd >= 2)) {
+} else if (r.clarity >= 0.75 && (!m || ++odd >= 2)) {
 hist = [r.freq]; odd = 0; took = true;
 }
 }
 if (took) { lastHit = now; render(median(hist)); }
-else if (now - lastHit > 1400 && !$('read').classList.contains('idle')) {
-hist = [];
-idle('Toque uma corda solta.');
+else if (now - lastHit > 1400) {
+if (!$('read').classList.contains('idle')) { hist = []; idle('Toque uma corda solta.'); }
+$('msg').textContent = lv > 45 ? 'Tem som, mas sem nota clara: toque uma corda solta, perto do celular.' : 'Ouvindo… toque uma corda solta.';
 }
 }
 async function start() {
@@ -275,7 +286,7 @@ if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
 return fail('Este navegador não liberou o microfone aqui. Abra o arquivo no Chrome ou no Firefox, ou use um link https.');
 }
 try {
-stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
 } catch (e) {
 return fail(e && e.name === 'NotAllowedError'
 ? 'O microfone foi bloqueado. Libere a permissão de microfone para esta página e toque de novo.'
@@ -293,6 +304,7 @@ src.connect(hp).connect(an);
 running = true;
 $('go').textContent = 'Desligar';
 $('go').classList.add('on');
+$('lvl').hidden = false;
 idle('Ouvindo… toque uma corda solta.');
 keepAwake();
 requestAnimationFrame(tick);
@@ -304,6 +316,7 @@ stream = null; hist = [];
 if (wake) { wake.release().catch(() => {}); wake = null; }
 $('go').textContent = 'Ligar microfone';
 $('go').classList.remove('on');
+$('lvl').hidden = true;
 idle('Microfone desligado.');
 }
 function fail(text) { $('err').textContent = text; $('err').hidden = false; }
