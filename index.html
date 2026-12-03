@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a1c15">
+<title>Afinador de violão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f6f3ef;--ink:#1d1612;--mute:#6c5f55;--card:#fff;--line:#e4dcd3;--ok:#14864a;--off:#cf3b34;--wood:#2a1c15}
+@media (prefers-color-scheme:dark){:root{--bg:#14100d;--ink:#f1e9e1;--mute:#a99a8d;--card:#1e1814;--line:#33291f;--ok:#3fd283;--off:#ff6d60}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:600px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 14px 32px}
+.num,.hz,.f,.tgt b,.cents{font-family:"Barlow Condensed","Arial Narrow",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 2px 12px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:600}
+header span{color:var(--mute);font-size:14px}
+.read{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 18px 16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:17px;font-weight:600}
+.top em{font-style:normal;color:var(--mute);font-weight:500}
+.chip{font-size:13px;font-weight:500;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.hz{display:flex;align-items:baseline;gap:8px;font-size:clamp(68px,24vw,120px);line-height:1;font-weight:600;letter-spacing:-.01em;margin:10px 0 6px;transition:color .2s}
+.hz small{font-size:.28em;font-weight:500;color:var(--mute)}
+.read.idle .hz{color:var(--mute)}
+.read.ok .hz,.read.ok .dv{color:var(--ok)}
+.read.lo .dv,.read.hi .dv{color:var(--off)}
+.tgt{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px;color:var(--mute)}
+.tgt b{font-size:22px;color:var(--ink);font-weight:600;white-space:nowrap}
+.msg{font-size:18px;font-weight:500;margin:10px 0 14px;min-height:1.5em}
+.meter{position:relative;height:64px;margin:0 4px}
+.meter .zone{position:absolute;top:10px;bottom:22px;left:40%;width:20%;background:color-mix(in srgb,var(--ok) 16%,transparent);border-radius:6px}
+.meter .tk{position:absolute;top:14px;width:2px;height:20px;margin-left:-1px;background:var(--line)}
+.meter .tk.big{top:8px;height:32px;background:var(--mute)}
+.meter .lb{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;color:var(--mute);white-space:nowrap}
+#needle{position:absolute;top:2px;left:50%;width:4px;height:44px;margin-left:-2px;border-radius:2px;background:var(--ink);transition:left .12s ease-out,background .2s;opacity:.25}
+.read:not(.idle) #needle{opacity:1}
+.read.ok #needle{background:var(--ok)}
+.read.lo #needle,.read.hi #needle{background:var(--off)}
+.crow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--mute);font-size:14px;margin-top:2px}
+.cents{font-size:17px;min-height:1.5em}
+.acts{display:flex;gap:10px;margin-top:12px}
+.acts button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:600;font-size:17px}
+#go{background:var(--ink);color:var(--bg)}
+#go.on{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#ref{background:transparent;border:1px solid var(--line)}
+#ref:disabled{opacity:.4;cursor:default}
+.err{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--off) 12%,transparent);font-size:15px}
+</style>
+<header><h1>Afinador de violão</h1><span>padrão · Lá = 440 Hz</span></header>
+<section class="read idle" id="read" aria-live="polite">
+<div class="top"><span id="sName">Nenhuma corda ainda</span><span class="chip" id="mode">Automático</span></div>
+<div class="hz"><span id="hz">--,--</span><small>Hz</small></div>
+<div class="tgt"><span>Alvo <b id="tgt">--,-- Hz</b></span><span>Diferença <b class="dv" id="diff">—</b></span></div>
+<p class="msg" id="msg">Ligue o microfone e toque uma corda solta.</p>
+<div class="meter" id="meter"><div class="zone"></div><i id="needle"></i></div>
+<div class="crow"><span>← abaixo</span><span class="cents" id="cents"></span><span>acima →</span></div>
+<div class="acts"><button id="go" type="button">Ligar microfone</button><button id="ref" type="button" disabled>Ouvir a nota</button></div>
+<p class="err" id="err" hidden></p>
+</section>
+<style>
+.board{margin-top:16px;background:var(--wood);color:#efe5da;border-radius:20px;padding:10px 8px 8px;background-image:linear-gradient(90deg,rgba(255,255,255,.03),transparent 40%,rgba(0,0,0,.18))}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 8px 8px;font-size:14px;color:#c9b8a8}
+.bh button{border:1px solid rgba(255,255,255,.22);background:transparent;color:#efe5da;border-radius:99px;padding:6px 14px;min-height:36px;font-size:14px}
+.bh button[aria-pressed=true]{background:#efe5da;color:var(--wood);border-color:#efe5da}
+.str{display:grid;grid-template-columns:34px 74px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:58px;padding:6px 10px;border:0;border-radius:12px;background:transparent;text-align:left}
+.str+.str{margin-top:2px}
+.str .num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.28);font-size:17px;font-weight:600}
+.str .nm{font-size:18px;font-weight:600;white-space:nowrap}
+.str .nm em{font-style:normal;font-weight:400;font-size:14px;color:#b9a796;margin-left:4px}
+.wire{display:block;position:relative;height:16px}
+.wire i{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);border-radius:3px;box-shadow:0 2px 2px rgba(0,0,0,.45)}
+.wire i.w{background:repeating-linear-gradient(90deg,#d8c39a 0 2px,#9b8158 2px 3px)}
+.wire i.p{background:linear-gradient(#fbf6ee,#c9bfae)}
+.str .f{font-size:19px;font-weight:600;white-space:nowrap;text-align:right}
+.str.on{background:rgba(255,255,255,.08)}
+.str.lock{box-shadow:inset 0 0 0 2px #efe5da}
+.str.on.sound .wire i{animation:vib .07s linear infinite alternate}
+.str.on.tuned .wire i{background:#3fd283;box-shadow:0 0 10px #3fd283}
+.str.on.tuned .num{background:#3fd283;border-color:#3fd283;color:#0c2416}
+@keyframes vib{from{transform:translateY(-62%)}to{transform:translateY(-38%)}}
+@media (max-width:380px){.str{grid-template-columns:30px 62px minmax(0,1fr) auto;gap:8px;padding:6px 6px}.str .nm em{display:none}}
+</style>
+<section class="board" aria-label="Cordas">
+<div class="bh"><span>Toque numa corda pra travar</span><button id="auto" type="button" aria-pressed="true">Automático</button></div>
+<div id="strings"></div>
+</section>
+<style>
+.notes{color:var(--mute);font-size:15px;padding:14px 4px 0}
+.notes p{margin:0 0 8px}
+.notes b{color:var(--ink);font-weight:600}
+</style>
+<section class="notes">
+<p><b>Verde</b> = até 2 cents da nota (diferença que o ouvido não percebe). Na corda 6 isso é cerca de 0,10 Hz; na corda 1, cerca de 0,38 Hz.</p>
+<p>Toque a corda e espere um instante: logo após a palhetada a nota sobe um pouco e depois assenta. A segunda casa decimal sempre oscila um tantinho — é a corda, não o app.</p>
+<p>O som é analisado só no aparelho; nada é gravado nem enviado.</p>
+</section>
+</main>
+<script>
+function detectPitch(buf, sr, fMin, fMax) {
+const N = buf.length, W = N >= 16384 ? 4096 : 2048;
+let mean = 0;
+for (let i = 0; i < N; i++) mean += buf[i];
+mean /= N;
+const x = new Float32Array(N);
+let e = 0;
+for (let i = 0; i < N; i++) { const v = buf[i] - mean; x[i] = v; e += v * v; }
+const rms = Math.sqrt(e / N);
+if (rms < 0.003) return null;
+const dW = (s, t, w) => { let q = 0; for (let j = 0; j < w; j++) { const v = s[j] - s[j + t]; q += v * v; } return q; };
+const H = N >> 1, xd = new Float32Array(H), sd = sr / 2, Wc = 1024;
+for (let i = 0; i < H; i++) xd[i] = 0.5 * (x[2 * i] + x[2 * i + 1]);
+const tMin = Math.max(2, Math.floor(sd / fMax));
+const tMax = Math.min(H - Wc - 3, Math.ceil(sd / fMin));
+if (tMax <= tMin + 2) return null;
+const cm = new Float64Array(tMax + 2), dd = new Float64Array(tMax + 2);
+cm[0] = 1;
+let run = 0;
+for (let t = 1; t <= tMax + 1; t++) { const d = dW(xd, t, Wc); dd[t] = d; run += d; cm[t] = run > 0 ? d * t / run : 1; }
+let lim = 0.15;
+let first = -1;
+for (let t = tMin; t <= tMax; t++) if (cm[t] < lim) { first = t; break; }
+if (first < 0) {
+let b = tMin;
+for (let t = tMin + 1; t <= tMax; t++) if (cm[t] < cm[b]) b = t;
+if (cm[b] > 0.25) return null;
+lim = cm[b] + 0.03;
+for (let t = tMin; t <= tMax; t++) if (cm[t] < lim) { first = t; break; }
+}
+let tau = first;
+for (let u = first + 1, end = Math.min(tMax, first + (first >> 2)); u <= end; u++) if (cm[u] < cm[tau]) tau = u;
+const clarity = 1 - cm[tau];
+const para = (a, b, c) => { const den = a - 2 * b + c; return den > 1e-12 ? 0.5 * (a - c) / den : 0; };
+let pd = tau + para(cm[tau - 1], cm[tau], cm[tau + 1]);
+if (cm[tau] > 0.02 && 4 * pd + 4 < N - 2048) {
+const lo = (c, h) => { let b = Infinity; for (let t = Math.round(c) - h; t <= Math.round(c) + h; t++) b = Math.min(b, dW(x, t, 2048)); return b; };
+if (lo(4 * pd, 3) < 0.3 * lo(2 * pd, 2)) pd *= 2;
+}
+let p = 2 * pd;
+const m = Math.max(3, Math.round(p / 10)), r = Math.floor(p / 3);
+const st = Math.max(1, Math.floor(p / 60)), su = Math.max(1, Math.floor(m / 15));
+const Kmax = Math.floor((N - W - m - r - 4) / p);
+const fit = (K, w) => {
+const c = Math.round(K * p);
+let t0 = c, bv = Infinity;
+for (let t = c - r; t <= c + r; t += st) { const v = dW(x, t, w); if (v < bv) { bv = v; t0 = t; } }
+for (let it = 0; it < 2; it++) {
+const ce = Math.round(t0);
+if (ce - m < 1 || ce + m > N - w - 1) return null;
+let S0 = 0, S2 = 0, S4 = 0, Y0 = 0, Y1 = 0, Y2 = 0;
+for (let u = -Math.floor(m / su) * su; u <= m; u += su) {
+const y = dW(x, ce + u, w), u2 = u * u;
+S0++; S2 += u2; S4 += u2 * u2; Y0 += y; Y1 += u * y; Y2 += u2 * y;
+}
+const cc = (Y2 * S0 - Y0 * S2) / (S4 * S0 - S2 * S2), bb = Y1 / S2;
+if (!(cc > 0)) return null;
+const vx = -bb / (2 * cc);
+if (Math.abs(vx) > m) return null;
+t0 = ce + vx;
+}
+const np = t0 / K;
+return Math.abs(np - p) < p / (2 * K) ? np : null;
+};
+for (const K of [...new Set([4, 16, Kmax])]) {
+if (K < 2 || K > Kmax) continue;
+const np = fit(K, K === Kmax ? W : 2048);
+if (np === null) break;
+p = np;
+}
+return { freq: sr / p, clarity, rms };
+}
+{
+const S = [
+{ n: 6, nm: 'Mi', sci: 'E2', f: 82.4069, t: 5.5, w: 1 },
+{ n: 5, nm: 'Lá', sci: 'A2', f: 110.0000, t: 4.6, w: 1 },
+{ n: 4, nm: 'Ré', sci: 'D3', f: 146.8324, t: 3.8, w: 1 },
+{ n: 3, nm: 'Sol', sci: 'G3', f: 195.9977, t: 3.1, w: 0 },
+{ n: 2, nm: 'Si', sci: 'B3', f: 246.9417, t: 2.5, w: 0 },
+{ n: 1, nm: 'Mi', sci: 'E4', f: 329.6276, t: 2.0, w: 0 }
+];
+const $ = id => document.getElementById(id);
+const r2 = v => Math.round(v * 100) / 100;
+const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v));
+const pos = c => { const m = Math.min(1, Math.abs(c) / 50); return 50 + Math.sign(c) * Math.sqrt(m) * 50; };
+$('strings').innerHTML = S.map((s, i) =>
+`<button class="str" type="button" data-i="${i}" aria-pressed="false"><span class="num">${s.n}</span><span class="nm">${s.nm}<em>${s.sci}</em></span><span class="wire"><i class="${s.w ? 'w' : 'p'}" style="height:${s.t}px"></i></span><span class="f">${fmt(r2(s.f))} Hz</span></button>`).join('');
+const rows = [...document.querySelectorAll('.str')];
+const meter = $('meter');
+const marks = [[0, 1], [2, 0], [5, 0], [10, 1], [25, 1], [50, 1]];
+meter.insertAdjacentHTML('beforeend', marks.flatMap(([c, big]) => (c ? [c, -c] : [0]).map(v =>
+`<span class="tk${big ? ' big' : ''}" style="left:${pos(v)}%"></span>` + (big ? `<span class="lb" style="left:${pos(v)}%">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}</span>` : ''))).join(''));
+meter.querySelector('.zone').style.cssText = `left:${pos(-2)}%;width:${pos(2) - pos(-2)}%`;
+let ctx = null, an = null, buf = null, stream = null, lock = null, shown = null;
+let hist = [], odd = 0, lastHit = 0, lastRun = 0, running = false, wake = null;
+const getCtx = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx; };
+const nearest = f => S.reduce((a, s) => Math.abs(Math.log2(f / s.f)) < Math.abs(Math.log2(f / a.f)) ? s : a);
+const median = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+function mark(s, cls) {
+rows.forEach((r, i) => {
+const me = S[i] === s;
+r.classList.toggle('on', me);
+r.classList.toggle('sound', me && cls !== 'idle');
+r.classList.toggle('tuned', me && cls === 'ok');
+r.classList.toggle('lock', S[i] === lock);
+r.setAttribute('aria-pressed', S[i] === lock ? 'true' : 'false');
+});
+}
+function target(s) {
+shown = s;
+$('sName').innerHTML = s ? `Corda ${s.n} · ${s.nm} <em>${s.sci}</em>` : 'Nenhuma corda ainda';
+$('tgt').textContent = s ? fmt(r2(s.f)) + ' Hz' : '--,-- Hz';
+$('ref').disabled = !s;
+}
+function render(f) {
+const s = lock || nearest(f);
+target(s);
+const cents = 1200 * Math.log2(f / s.f);
+const diff = r2(r2(f) - r2(s.f));
+const cls = Math.abs(cents) <= 2 ? 'ok' : diff < 0 ? 'lo' : 'hi';
+$('read').className = 'read ' + cls;
+$('hz').textContent = fmt(r2(f));
+$('diff').textContent = sgn(diff) + ' Hz';
+$('msg').textContent = cls === 'ok' ? (diff === 0 ? 'Perfeita ✓ · 0,00 Hz do alvo' :
+`Afinada ✓ · ${diff < 0 ? 'falta' : 'passou'} ${fmt(Math.abs(diff))} Hz do exato`) :
+cls === 'lo' ? `Falta subir ${fmt(Math.abs(diff))} Hz · aperte a corda` :
+`Passou ${fmt(Math.abs(diff))} Hz · afrouxe a corda`;
+$('cents').textContent = `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${Math.abs(cents).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} cents`;
+$('needle').style.left = pos(cents) + '%';
+mark(s, cls);
+}
+function idle(text) {
+$('read').className = 'read idle';
+$('msg').textContent = text;
+$('cents').textContent = '';
+$('needle').style.left = '50%';
+mark(shown, 'idle');
+}
+function tick(now) {
+if (!running) return;
+requestAnimationFrame(tick);
+if (now - lastRun < 45) return;
+lastRun = now;
+an.getFloatTimeDomainData(buf);
+const lo = lock ? lock.f / 1.45 : 70, hi = lock ? lock.f * 1.45 : 400;
+const r = detectPitch(buf, ctx.sampleRate, lo, hi);
+let took = false;
+if (r) {
+const m = hist.length ? median(hist) : 0;
+if (m && Math.abs(1200 * Math.log2(r.freq / m)) <= 30) {
+odd = 0; took = true;
+hist.push(r.freq); if (hist.length > 7) hist.shift();
+} else if (r.clarity >= 0.85 && (!m || ++odd >= 2)) {
+hist = [r.freq]; odd = 0; took = true;
+}
+}
+if (took) { lastHit = now; render(median(hist)); }
+else if (now - lastHit > 1400 && !$('read').classList.contains('idle')) {
+hist = [];
+idle('Toque uma corda solta.');
+}
+}
+async function start() {
+$('err').hidden = true;
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+return fail('Este navegador não liberou o microfone aqui. Abra o arquivo no Chrome ou no Firefox, ou use um link https.');
+}
+try {
+stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+} catch (e) {
+return fail(e && e.name === 'NotAllowedError'
+? 'O microfone foi bloqueado. Libere a permissão de microfone para esta página e toque de novo.'
+: 'Não consegui abrir o microfone (' + (e && e.name || 'erro') + ').');
+}
+const c = getCtx();
+try { await c.resume(); } catch (e) {}
+const src = c.createMediaStreamSource(stream);
+const hp = c.createBiquadFilter();
+hp.type = 'highpass'; hp.frequency.value = 55;
+an = c.createAnalyser();
+an.fftSize = 16384;
+buf = new Float32Array(an.fftSize);
+src.connect(hp).connect(an);
+running = true;
+$('go').textContent = 'Desligar';
+$('go').classList.add('on');
+idle('Ouvindo… toque uma corda solta.');
+keepAwake();
+requestAnimationFrame(tick);
+}
+function stop() {
+running = false;
+if (stream) stream.getTracks().forEach(t => t.stop());
+stream = null; hist = [];
+if (wake) { wake.release().catch(() => {}); wake = null; }
+$('go').textContent = 'Ligar microfone';
+$('go').classList.remove('on');
+idle('Microfone desligado.');
+}
+function fail(text) { $('err').textContent = text; $('err').hidden = false; }
+async function keepAwake() {
+try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') keepAwake(); });
+function playRef() {
+if (!shown) return;
+const c = getCtx();
+c.resume().catch(() => {});
+const t = c.currentTime, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+o.type = 'sawtooth'; o.frequency.value = shown.f;
+lp.type = 'lowpass'; lp.frequency.value = 2200;
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(0.22, t + 0.015);
+g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+o.connect(lp).connect(g).connect(c.destination);
+o.start(t); o.stop(t + 2.7);
+}
+function setLock(s) {
+lock = s; hist = []; odd = 0;
+$('auto').setAttribute('aria-pressed', s ? 'false' : 'true');
+$('mode').textContent = s ? `Travado na corda ${s.n}` : 'Automático';
+if (s) target(s);
+mark(shown, $('read').classList.contains('idle') ? 'idle' : '');
+}
+$('go').addEventListener('click', () => running ? stop() : start());
+$('ref').addEventListener('click', playRef);
+$('auto').addEventListener('click', () => setLock(null));
+rows.forEach((r, i) => r.addEventListener('click', () => setLock(lock === S[i] ? null : S[i])));
+}
+</script>
+</body>
+</html>
