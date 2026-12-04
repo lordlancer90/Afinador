@@ -36,7 +36,7 @@ header span{color:var(--mute);font-size:14px}
 .read.lo .dv,.read.hi .dv{color:var(--off)}
 .tgt{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px;color:var(--mute)}
 .tgt b{font-size:22px;color:var(--ink);font-weight:600;white-space:nowrap}
-.msg{font-size:18px;font-weight:500;margin:10px 0 14px;min-height:1.5em}
+.msg{font-size:clamp(15px,4.6vw,18px);font-weight:500;margin:10px 0 14px;line-height:1.5;height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meter{position:relative;height:64px;margin:0 4px}
 .meter .zone{position:absolute;top:10px;bottom:22px;left:40%;width:20%;background:color-mix(in srgb,var(--ok) 16%,transparent);border-radius:6px}
 .meter .tk{position:absolute;top:14px;width:2px;height:20px;margin-left:-1px;background:var(--line)}
@@ -48,6 +48,15 @@ header span{color:var(--mute);font-size:14px}
 .read.lo #needle,.read.hi #needle{background:var(--off)}
 .crow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--mute);font-size:14px;margin-top:2px}
 .cents{font-size:17px;min-height:1.5em}
+.strs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:14px}
+.str{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;padding:4px 0;border-radius:12px;border:1px solid var(--line);background:transparent;line-height:1.1;transition:background .15s,border-color .15s}
+.str .num{font-size:24px;font-weight:600}
+.str .nm{font-size:14px;color:var(--mute);white-space:nowrap}
+.str.on{border-color:var(--ink)}
+.str.on.tuned{border-color:var(--ok);color:var(--ok)}
+.str.lock{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.str.lock .nm{color:inherit;opacity:.8}
+.str.lock.tuned{background:var(--ok);border-color:var(--ok);color:var(--bg)}
 .acts{display:flex;gap:10px;margin-top:12px}
 .acts button{flex:1;min-height:48px;border-radius:12px;border:0;font-weight:600;font-size:17px}
 #go{background:var(--ink);color:var(--bg)}
@@ -65,39 +74,13 @@ header span{color:var(--mute);font-size:14px}
 <div class="top"><span id="sName">Nenhuma corda ainda</span><span class="chip" id="mode">Automático</span></div>
 <div class="hz"><span id="hz">--,--</span><small>Hz</small></div>
 <div class="tgt"><span>Alvo <b id="tgt">--,-- Hz</b></span><span>Diferença <b class="dv" id="diff">—</b></span></div>
-<p class="msg" id="msg">Ligue o microfone e toque uma corda solta.</p>
+<p class="msg" id="msg">Ligue o microfone</p>
 <div class="meter" id="meter"><div class="zone"></div><i id="needle"></i></div>
 <div class="crow"><span>← abaixo</span><span class="cents" id="cents"></span><span>acima →</span></div>
+<div class="strs" id="strings" aria-label="Travar numa corda"></div>
 <div class="acts"><button id="go" type="button">Ligar microfone</button><button id="ref" type="button" disabled>Ouvir a nota</button></div>
 <div class="lvl" id="lvl" hidden><span>Som no microfone</span><div class="bar"><i id="lvlBar"></i></div></div>
 <p class="err" id="err" hidden></p>
-</section>
-<style>
-.board{margin-top:16px;background:var(--wood);color:#efe5da;border-radius:20px;padding:10px 8px 8px;background-image:linear-gradient(90deg,rgba(255,255,255,.03),transparent 40%,rgba(0,0,0,.18))}
-.bh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 8px 8px;font-size:14px;color:#c9b8a8}
-.bh button{border:1px solid rgba(255,255,255,.22);background:transparent;color:#efe5da;border-radius:99px;padding:6px 14px;min-height:36px;font-size:14px}
-.bh button[aria-pressed=true]{background:#efe5da;color:var(--wood);border-color:#efe5da}
-.str{display:grid;grid-template-columns:34px 74px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:58px;padding:6px 10px;border:0;border-radius:12px;background:transparent;text-align:left}
-.str+.str{margin-top:2px}
-.str .num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.28);font-size:17px;font-weight:600}
-.str .nm{font-size:18px;font-weight:600;white-space:nowrap}
-.str .nm em{font-style:normal;font-weight:400;font-size:14px;color:#b9a796;margin-left:4px}
-.wire{display:block;position:relative;height:16px}
-.wire i{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);border-radius:3px;box-shadow:0 2px 2px rgba(0,0,0,.45)}
-.wire i.w{background:repeating-linear-gradient(90deg,#d8c39a 0 2px,#9b8158 2px 3px)}
-.wire i.p{background:linear-gradient(#fbf6ee,#c9bfae)}
-.str .f{font-size:19px;font-weight:600;white-space:nowrap;text-align:right}
-.str.on{background:rgba(255,255,255,.08)}
-.str.lock{box-shadow:inset 0 0 0 2px #efe5da}
-.str.on.sound .wire i{animation:vib .07s linear infinite alternate}
-.str.on.tuned .wire i{background:#3fd283;box-shadow:0 0 10px #3fd283}
-.str.on.tuned .num{background:#3fd283;border-color:#3fd283;color:#0c2416}
-@keyframes vib{from{transform:translateY(-62%)}to{transform:translateY(-38%)}}
-@media (max-width:380px){.str{grid-template-columns:30px 62px minmax(0,1fr) auto;gap:8px;padding:6px 6px}.str .nm em{display:none}}
-</style>
-<section class="board" aria-label="Cordas">
-<div class="bh"><span>Toque numa corda pra travar</span><button id="auto" type="button" aria-pressed="true">Automático</button></div>
-<div id="strings"></div>
 </section>
 <style>
 .notes{color:var(--mute);font-size:15px;padding:14px 4px 0}
@@ -105,6 +88,7 @@ header span{color:var(--mute);font-size:14px}
 .notes b{color:var(--ink);font-weight:600}
 </style>
 <section class="notes">
+<p>Toque num número pra travar naquela corda; toque de novo pra soltar. Sem nenhum travado, ele acha a corda sozinho.</p>
 <p><b>Verde</b> = até 2 cents da nota (diferença que o ouvido não percebe). Na corda 6 isso é cerca de 0,10 Hz; na corda 1, cerca de 0,38 Hz.</p>
 <p>Toque a corda e espere um instante: logo após a palhetada a nota sobe um pouco e depois assenta. A segunda casa decimal sempre oscila um tantinho — é a corda, não o app.</p>
 <p>O som é analisado só no aparelho; nada é gravado nem enviado.</p>
@@ -198,7 +182,7 @@ const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFr
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v));
 const pos = c => { const m = Math.min(1, Math.abs(c) / 50); return 50 + Math.sign(c) * Math.sqrt(m) * 50; };
 $('strings').innerHTML = S.map((s, i) =>
-`<button class="str" type="button" data-i="${i}" aria-pressed="false"><span class="num">${s.n}</span><span class="nm">${s.nm}<em>${s.sci}</em></span><span class="wire"><i class="${s.w ? 'w' : 'p'}" style="height:${s.t}px"></i></span><span class="f">${fmt(r2(s.f))} Hz</span></button>`).join('');
+`<button class="str" type="button" data-i="${i}" aria-pressed="false" aria-label="Travar na corda ${s.n}, ${s.nm}"><span class="num">${s.n}</span><span class="nm">${s.nm}</span></button>`).join('');
 const rows = [...document.querySelectorAll('.str')];
 const meter = $('meter');
 const marks = [[0, 1], [2, 0], [5, 0], [10, 1], [25, 1], [50, 1]];
@@ -235,10 +219,8 @@ const cls = Math.abs(cents) <= 2 ? 'ok' : diff < 0 ? 'lo' : 'hi';
 $('read').className = 'read ' + cls;
 $('hz').textContent = fmt(r2(f));
 $('diff').textContent = sgn(diff) + ' Hz';
-$('msg').textContent = cls === 'ok' ? (diff === 0 ? 'Perfeita ✓ · 0,00 Hz do alvo' :
-`Afinada ✓ · ${diff < 0 ? 'falta' : 'passou'} ${fmt(Math.abs(diff))} Hz do exato`) :
-cls === 'lo' ? `Falta subir ${fmt(Math.abs(diff))} Hz · aperte a corda` :
-`Passou ${fmt(Math.abs(diff))} Hz · afrouxe a corda`;
+$('msg').textContent = cls === 'ok' ? (diff === 0 ? 'Perfeita ✓' : 'Afinada ✓') :
+cls === 'lo' ? `Aperte · falta ${fmt(Math.abs(diff))} Hz` : `Afrouxe · passou ${fmt(Math.abs(diff))} Hz`;
 $('cents').textContent = `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${Math.abs(cents).toLocaleString('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} cents`;
 $('needle').style.left = pos(cents) + '%';
 mark(s, cls);
@@ -276,8 +258,8 @@ hist = [r.freq]; odd = 0; took = true;
 }
 if (took) { lastHit = now; render(median(hist)); }
 else if (now - lastHit > 1400) {
-if (!$('read').classList.contains('idle')) { hist = []; idle('Toque uma corda solta.'); }
-$('msg').textContent = lv > 45 ? 'Tem som, mas sem nota clara: toque uma corda solta, perto do celular.' : 'Ouvindo… toque uma corda solta.';
+if (!$('read').classList.contains('idle')) { hist = []; idle(''); }
+$('msg').textContent = lv > 45 ? 'Sem nota clara · toque mais perto' : 'Ouvindo… toque uma corda';
 }
 }
 async function start() {
@@ -305,7 +287,7 @@ running = true;
 $('go').textContent = 'Desligar';
 $('go').classList.add('on');
 $('lvl').hidden = false;
-idle('Ouvindo… toque uma corda solta.');
+idle('Ouvindo… toque uma corda');
 keepAwake();
 requestAnimationFrame(tick);
 }
@@ -317,7 +299,7 @@ if (wake) { wake.release().catch(() => {}); wake = null; }
 $('go').textContent = 'Ligar microfone';
 $('go').classList.remove('on');
 $('lvl').hidden = true;
-idle('Microfone desligado.');
+idle('Microfone desligado');
 }
 function fail(text) { $('err').textContent = text; $('err').hidden = false; }
 async function keepAwake() {
@@ -339,14 +321,12 @@ o.start(t); o.stop(t + 2.7);
 }
 function setLock(s) {
 lock = s; hist = []; odd = 0;
-$('auto').setAttribute('aria-pressed', s ? 'false' : 'true');
-$('mode').textContent = s ? `Travado na corda ${s.n}` : 'Automático';
+$('mode').textContent = s ? `Travado: ${s.n} · ${s.nm}` : 'Automático';
 if (s) target(s);
 mark(shown, $('read').classList.contains('idle') ? 'idle' : '');
 }
 $('go').addEventListener('click', () => running ? stop() : start());
 $('ref').addEventListener('click', playRef);
-$('auto').addEventListener('click', () => setLock(null));
 rows.forEach((r, i) => r.addEventListener('click', () => setLock(lock === S[i] ? null : S[i])));
 }
 </script>
